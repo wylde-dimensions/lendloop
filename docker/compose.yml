@@ -69,7 +69,7 @@ services:
   convex-backend:
     <<: *hardened
     # Convex publishes rolling builds; this is the build the repo was tested with.
-    image: ghcr.io/convex/convex-backend@sha256:d4e012c68640830310139632481f8d1c1915bdf66de5c3a594a99799eab51679
+    image: ghcr.io/convex/convex-backend@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:
@@ -92,7 +92,7 @@ services:
 
   convex-dashboard:
     <<: *hardened
-    image: ghcr.io/convex/convex-dashboard@sha256:2cb0f7e51597ea41d08147649f9f65cb2676aa96ce1f2fce1531116a408e1c98
+    image: ghcr.io/convex/convex-dashboard@sha256:50be3198ade5c010e4981e3c247645a79d01cfc8b2b386a312ce692b389f80af
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:
@@ -117,7 +117,7 @@ services:
   # and the workflows in n8n/workflows, then publishes them. Runs before n8n.
   n8n-bootstrap:
     <<: *hardened
-    image: n8nio/n8n:2.49.5@sha256:c349b24d6e242b4ea14d75e6f1a90c50e348cf4b1c4512b4a0a50219ead6533d
+    image: n8nio/n8n:3.4.0@sha256:623e766dd0548ee8246376de1d5f3d4d1a65e0a2f645844833bd3d91b2200fae
     entrypoint: ["node", "/bootstrap/bootstrap.mjs"]
     restart: "no"
     environment:
@@ -137,7 +137,7 @@ services:
 
   n8n:
     <<: *hardened
-    image: n8nio/n8n:2.49.5@sha256:c349b24d6e242b4ea14d75e6f1a90c50e348cf4b1c4512b4a0a50219ead6533d
+    image: n8nio/n8n:3.4.0@sha256:623e766dd0548ee8246376de1d5f3d4d1a65e0a2f645844833bd3d91b2200fae
     restart: unless-stopped
     ports:
       - "127.0.0.1:5678:5678"
@@ -162,7 +162,7 @@ services:
   # `runner`, which has no route out, and its filesystem is read-only.
   n8n-runner:
     <<: *hardened
-    image: n8nio/runners:2.49.5@sha256:6acde3e86f55a343970affdb897f4f225212a73f9f2d7cac1db3c3cb1c16495f
+    image: n8nio/runners:3.4.0@sha256:1da0628b09ef5cc03f68186b128f54f41ad982c2935e41f1132ad967e03a29bf
     restart: unless-stopped
     read_only: true
     tmpfs:
