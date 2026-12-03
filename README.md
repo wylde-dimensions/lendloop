@@ -7,7 +7,7 @@ A neighborhood tool-lending board. Neighbors list tools, request them for a date
 **Stack:** Next.js 16 (App Router) · Clerk · Convex · n8n 2.49 · TypeScript. Locally, Docker also runs self-hosted Convex and a Mailpit inbox.
 
 - **Quick start:** `npm run setup`, then `npm run dev`. It needs Docker and a free Clerk dev app ([details below](#quick-start)).
-- **Production notes:** [PRODUCTION.md](PRODUCTION.md) is the short note on what I'd change to run this in production.
+- **Production notes:** [PRODUCTION-BRIEF.md](PRODUCTION-BRIEF.md) is the short note on what I'd change to run this in production (one page). [PRODUCTION.md](PRODUCTION.md) has the reasoning and details.
 - **Verification:** 43 Convex tests, plus a 21-check smoke test against the live stack, including real scheduled and failing n8n runs. CI boots the whole stack on every push to main and every pull request, and also checks the CSP, scans the history for secrets and runs CodeQL.
 
 ---
@@ -147,10 +147,10 @@ The two halves of the integration have to reach each other: Convex calls n8n's w
 
 **Deliverables**
 
-| Requirement                                                                                        | Where                             |
-| -------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Repo, exported workflow JSON, README with setup, env, architecture, security and data minimization | This repo; `n8n/workflows/*.json` |
-| Production note                                                                                    | [PRODUCTION.md](PRODUCTION.md)    |
+| Requirement                                                                                        | Where                                                                                        |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Repo, exported workflow JSON, README with setup, env, architecture, security and data minimization | This repo; `n8n/workflows/*.json`                                                            |
+| Production note                                                                                    | [PRODUCTION-BRIEF.md](PRODUCTION-BRIEF.md) (short); [PRODUCTION.md](PRODUCTION.md) (details) |
 
 ---
 
@@ -486,6 +486,7 @@ scripts/                 setup, teardown, smoke test, workflow export/check, CSP
 tests/convex/            convex-test suites
 .github/workflows/       ci.yml (checks, signatures, secret scan, full stack), codeql.yml
 SECURITY.md              how to report a vulnerability
+PRODUCTION-BRIEF.md      one-page production note; PRODUCTION.md has the details
 ```
 
 ---
@@ -502,4 +503,4 @@ SECURITY.md              how to report a vulnerability
   - Playwright end-to-end tests using Clerk testing tokens.
   - Moving notification dedupe to a Convex claim (as reminders do).
 
-Running this for real is covered in **[PRODUCTION.md](PRODUCTION.md)**.
+Running this for real is covered in **[PRODUCTION-BRIEF.md](PRODUCTION-BRIEF.md)** (one page) and **[PRODUCTION.md](PRODUCTION.md)** (details).

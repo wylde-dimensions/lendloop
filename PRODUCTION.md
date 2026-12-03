@@ -1,6 +1,6 @@
 # Running LendLoop in production
 
-A short note on what I'd change before real neighbors' data goes in. It assumes AWS, since that's where the rest of a B2B stack would usually live.
+What I'd change before real neighbors' data goes in, with the reasoning. It assumes AWS, since that's where the rest of a B2B stack would usually live. [PRODUCTION-BRIEF.md](PRODUCTION-BRIEF.md) is the one-page version.
 
 ## Hosting
 
