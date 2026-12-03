@@ -81,16 +81,19 @@ To try a loan end to end you need two accounts: lender and borrower. A second br
 
 Convex accepts a Clerk token only when its issuer matches `CLERK_FRONTEND_API_URL` and its audience is `convex`. There are two ways to get that:
 
-- **`--clerk-jwt-template`** (used above). Setup calls Clerk's Backend API and creates a JWT template named `convex` with only four claims: `aud`, `given_name`, `email` and `email_verified`. `ConvexProviderWithClerk` uses it automatically.
+- **`--clerk-jwt-template`** (used above). Setup calls Clerk's Backend API and creates a JWT template named `convex` with only five claims: `aud`, `given_name`, `email`, `email_verified` and `two_factor_enabled`. `ConvexProviderWithClerk` uses it automatically.
 - **Clerk's Convex integration.** Open the [Convex integration page](https://dashboard.clerk.com/apps/setup/convex) and choose _Activate Convex integration_. Then add these claims under _Sessions → Customize session token_:
 
   ```json
   {
     "given_name": "{{user.first_name}}",
     "email": "{{user.primary_email_address}}",
-    "email_verified": "{{user.email_verified}}"
+    "email_verified": "{{user.email_verified}}",
+    "two_factor_enabled": "{{user.two_factor_enabled}}"
   }
   ```
+
+  Keep the `"aud": "convex"` line the integration added.
 
 `npm run setup` reads the issuer from your publishable key, so you never paste it. If you sign in and the board says the session wasn't accepted, one of these two steps is missing.
 
@@ -340,8 +343,10 @@ webhook-signature: v1,<base64 HMAC-SHA256(secret, "<id>.<timestamp>.<raw body>")
 
 1. **Authorization lives in Convex,** in shared builders, and is tested per role (`tests/convex/access.test.ts`). The UI hides what you can't do; the server refuses it.
 2. **No path from the app to admin.** Roles live in the Convex `users` table and change only through an internal function that needs the deployment's admin key. New users are always `user`.
-   - **Admins can be required to use a second factor.** Set `LENDLOOP_ADMIN_REQUIRE_MFA=true` on the Convex deployment. Then every admin function, in the same builder that checks the role, also refuses a session that hasn't passed a second factor (Clerk's `fva` claim), with `MFA_REQUIRED`. The admin page explains how to turn it on.
-   - It's **off locally**, so reviewers don't need MFA set up, and on in [production](PRODUCTION.md). It needs Clerk's Convex integration (a session token), because a JWT template can't carry `fva`.
+   - **Admins can be required to use a second factor.** Set `LENDLOOP_ADMIN_REQUIRE_MFA=true` on the Convex deployment. Then every admin function, in the same builder that checks the role, also refuses an admin without two-step verification, with `MFA_REQUIRED`. The admin page explains how to turn it on.
+   - It reads Clerk's `two_factor_enabled` claim (in both setups above). Clerk asks a user who has it on for the second factor at every sign-in. The exceptions are a passkey sign-in, if passkeys are allowed to count as both factors, and sign-in tokens minted with the Clerk secret key.
+   - It's a per-account check, not per-session. Clerk's per-session `fva` claim would be finer, but Convex drops it from every identity because it would defeat the query cache. A session where two-step is first turned on counts from then on, the same position as anyone who already holds the first factor and enrolls their own authenticator. So enroll admins before giving them the role ([production](PRODUCTION.md)).
+   - It's **off locally**, so reviewers don't need MFA set up, and on in production. Checked with a real Clerk session: the claim reaches Convex as a boolean `true` and the admin functions open. The unit tests cover the refusals (missing, `false`, the text `"true"`, `fva` alone).
 3. **Only verified emails are stored** (`email_verified` from Clerk). Notifications never go to an unproven address.
 
 **What leaves Convex, and what's stored**

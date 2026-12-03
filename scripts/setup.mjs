@@ -137,7 +137,8 @@ if (args.has("--clerk-jwt-template")) {
   if (Array.isArray(templates) && templates.some((t) => t.name === "convex")) {
     console.log("  already exists");
   } else {
-    // Only what LendLoop reads: audience, first name, email and whether it's verified.
+    // Only what LendLoop reads: audience, first name, email and whether it's
+    // verified, and whether two-step verification is on (LENDLOOP_ADMIN_REQUIRE_MFA).
     const response = await fetch("https://api.clerk.com/v1/jwt_templates", {
       method: "POST",
       headers,
@@ -150,6 +151,7 @@ if (args.has("--clerk-jwt-template")) {
           given_name: "{{user.first_name}}",
           email: "{{user.primary_email_address}}",
           email_verified: "{{user.email_verified}}",
+          two_factor_enabled: "{{user.two_factor_enabled}}",
         },
       }),
     });

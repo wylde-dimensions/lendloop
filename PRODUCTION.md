@@ -19,8 +19,9 @@ A short note on what I'd change before real neighbors' data goes in. It assumes 
 - **Convex → n8n can stay on private networking** when both are self-hosted. With Convex Cloud, the HMAC signature and timestamp window are the gate.
 - **Production Clerk instance** on your own domain, with MFA available. Use **Clerk Organizations** for B2B tenancy and roles. Today's single global `admin` would become per-organization roles, still enforced in Convex.
 - **Admins must use a second factor:**
-  - Set `LENDLOOP_ADMIN_REQUIRE_MFA=true` on the Convex deployment, and turn on an authenticator app in Clerk.
-  - Connect Clerk and Convex through Clerk's Convex integration, not the `convex` JWT template, because only the session token carries the `fva` claim the check reads.
+  - Set `LENDLOOP_ADMIN_REQUIRE_MFA=true` on the Convex deployment, turn on an authenticator app in Clerk, and add the `two_factor_enabled` claim to the session token (see README).
+  - Have each admin turn on two-step verification before giving them the role. The check is per account, so whoever enrolls first owns the second factor.
+  - For a fresh second factor before the riskiest actions (role changes), add Clerk's reverification as a step-up. Convex drops Clerk's per-session `fva` claim, so the check would call Clerk's API from a Convex action.
   - Set Clerk's session lifetime and inactivity timeout, so an admin session doesn't last forever.
 
 ## Secrets

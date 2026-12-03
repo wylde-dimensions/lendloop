@@ -28,18 +28,22 @@ export async function findViewer(ctx: QueryCtx): Promise<Doc<"users"> | null> {
 }
 
 /**
- * Whether this session passed a second factor. Clerk's session token carries
- * `fva`: [minutes since the first factor, minutes since the second factor], with
- * -1 for a factor never verified. A missing or malformed claim counts as no.
+ * Whether the viewer has two-step verification turned on. Clerk asks such a user
+ * for the second factor at every sign-in, so their sessions have passed it.
+ *
+ * Read from the `two_factor_enabled` claim (`{{user.two_factor_enabled}}` in the
+ * session token or JWT template; see README). Clerk's per-session `fva` claim
+ * would be finer-grained, but Convex removes `fva` from every identity: it changes
+ * each minute and would defeat the query cache. Anything but boolean `true`,
+ * including a missing claim, counts as no.
  */
-export function passedSecondFactor(identity: UserIdentity): boolean {
-  const fva = identity.fva;
-  return Array.isArray(fva) && typeof fva[1] === "number" && fva[1] >= 0;
+export function hasSecondFactor(identity: UserIdentity): boolean {
+  return identity.two_factor_enabled === true;
 }
 
 /** True when the viewer is an admin who must add a second factor before admin functions work. */
 export function adminNeedsSecondFactor(identity: UserIdentity, viewer: Doc<"users">): boolean {
-  return viewer.role === "admin" && adminMfaRequired() && !passedSecondFactor(identity);
+  return viewer.role === "admin" && adminMfaRequired() && !hasSecondFactor(identity);
 }
 
 async function requireViewer(ctx: QueryCtx): Promise<{ identity: UserIdentity; viewer: Doc<"users"> }> {

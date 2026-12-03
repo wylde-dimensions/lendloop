@@ -159,16 +159,23 @@ describe("admin role", () => {
     expect(log.find((entry) => entry.action === "tool.removed_by_admin")?.actor).toBe("Ada");
   });
 
-  test("with LENDLOOP_ADMIN_REQUIRE_MFA on, admin functions need a session that passed a second factor", async () => {
+  test("with LENDLOOP_ADMIN_REQUIRE_MFA on, admin functions need an admin with two-step verification", async () => {
     vi.stubEnv("LENDLOOP_ADMIN_REQUIRE_MFA", "true");
     try {
       const t = setup();
       await signIn(t, ADMIN);
       await makeAdmin(t, ADMIN.email);
 
-      // Clerk's fva claim: [minutes since first factor, minutes since second factor]; -1 = never.
-      for (const fva of [undefined, [3, -1], "3,1", [3]]) {
-        const admin = t.withIdentity({ ...ADMIN, fva });
+      // Only boolean true counts. Clerk's per-session fva claim doesn't: the real
+      // Convex backend removes it from every identity, so it must not be relied on.
+      const notVerified = [
+        {},
+        { two_factor_enabled: false },
+        { two_factor_enabled: "true" },
+        { fva: [0, 0] },
+      ];
+      for (const claims of notVerified) {
+        const admin = t.withIdentity({ ...ADMIN, ...claims });
         await expectAppError(admin.query(api.admin.auditLog, {}), "MFA_REQUIRED");
         await expectAppError(
           admin.mutation(api.admin.setTrustedLender, { userId: await adaId(t), trusted: true }),
@@ -177,12 +184,12 @@ describe("admin role", () => {
         expect((await admin.query(api.users.me, {}))?.adminNeedsMfa).toBe(true);
       }
 
-      const verified = t.withIdentity({ ...ADMIN, fva: [30, 2] });
+      const verified = t.withIdentity({ ...ADMIN, two_factor_enabled: true });
       await expect(verified.query(api.admin.auditLog, {})).resolves.toBeTruthy();
       expect((await verified.query(api.users.me, {}))?.adminNeedsMfa).toBe(false);
 
       // Regular users are told FORBIDDEN, MFA or not; the flag is only for admins.
-      const alice = await signIn(t, { ...ALICE, fva: [1, 1] });
+      const alice = await signIn(t, { ...ALICE, two_factor_enabled: true });
       await expectAppError(alice.query(api.admin.auditLog, {}), "FORBIDDEN");
       expect((await t.withIdentity(ALICE).query(api.users.me, {}))?.adminNeedsMfa).toBe(false);
     } finally {
@@ -194,7 +201,7 @@ describe("admin role", () => {
     const t = setup();
     await signIn(t, ADMIN);
     await makeAdmin(t, ADMIN.email);
-    const admin = t.withIdentity({ ...ADMIN, fva: [3, -1] });
+    const admin = t.withIdentity({ ...ADMIN, two_factor_enabled: false });
     await expect(admin.query(api.admin.auditLog, {})).resolves.toBeTruthy();
     expect((await admin.query(api.users.me, {}))?.adminNeedsMfa).toBe(false);
   });

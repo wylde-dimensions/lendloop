@@ -24,10 +24,9 @@ const app = defineApp({
     /** Previous n8n → Convex secret, accepted during a key rotation. */
     LENDLOOP_N8N_TO_CONVEX_SECRET_PREVIOUS: v.optional(v.string()),
     /**
-     * "true": admin functions also require the session to have passed a second
-     * factor (Clerk's `fva` claim). Set in production; off locally so reviewers
-     * don't need MFA set up. Needs Clerk's Convex integration (session token),
-     * since a JWT template can't carry `fva`.
+     * "true": admin functions also require the admin to have two-step
+     * verification on (the `two_factor_enabled` claim; see README). Set in
+     * production; off locally so reviewers don't need MFA set up.
      */
     LENDLOOP_ADMIN_REQUIRE_MFA: v.optional(v.string()),
   },
