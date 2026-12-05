@@ -8,7 +8,7 @@ A neighborhood tool-lending board. Neighbors list tools, request them for a date
 
 - **Quick start:** `npm run setup`, then `npm run dev`. It needs Docker and a free Clerk dev app ([details below](#quick-start)).
 - **Production notes:** [PRODUCTION-BRIEF.md](PRODUCTION-BRIEF.md) is the short note on what I'd change to run this in production (one page). [PRODUCTION.md](PRODUCTION.md) has the reasoning and details.
-- **Verification:** 43 Convex tests, plus a 21-check smoke test against the live stack, including real scheduled and failing n8n runs. CI boots the whole stack on every push to main and every pull request, and also checks the CSP, scans the history for secrets and runs CodeQL.
+- **Verification:** 49 Convex tests, plus a 21-check smoke test against the live stack, including real scheduled and failing n8n runs. CI boots the whole stack on every push to main and every pull request, and also checks the CSP, scans the history for secrets and runs CodeQL.
 
 ---
 
@@ -239,7 +239,8 @@ Every public Convex function is built with one of five builders in `convex/model
 | Request a tool                                       |         | not your own      | not your own                                                                            |
 | Approve, decline, mark returned                      |         | as lender only    | as lender only                                                                          |
 | Cancel a request                                     |         | as borrower only  | as borrower only                                                                        |
-| View all loans, users, automation health, audit log  |         |                   | ✅                                                                                      |
+| View all loans, users, automation health, audit log  |         |                   | ✅ (each view access-logged; emails masked)                                             |
+| Show a person's full email                           |         |                   | ✅ (audited, rate limited)                                                              |
 | Mark Trusted Lender                                  |         |                   | ✅ (audited)                                                                            |
 | Grant admin                                          |         |                   | **nobody from the app**: `npm run make-admin` (internal function, needs the deploy key) |
 
@@ -352,7 +353,7 @@ webhook-signature: v1,<base64 HMAC-SHA256(secret, "<id>.<timestamp>.<raw body>")
 **What leaves Convex, and what's stored**
 
 4. **Public data is minimal.** Signed-out visitors get tool **name and category** and nothing else: no ids, owners, descriptions or dates. The response shape is checked by a `returns` validator.
-5. **First names only between neighbors.** The other party in a loan sees your first name. Emails are visible only to admins (to tell two "Sams" apart) and to the notification workflow.
+5. **First names only between neighbors.** The other party in a loan sees your first name. Emails go only to the notification workflow and, masked (`s•••@example.com`, enough to tell two "Sams" apart), to admins.
 6. **n8n receives only what each message needs.** Notification payloads carry the recipient's first name and email, the other person's first name, the tool name and the dates. They never include last names, descriptions, internal user ids or the other person's email. The overdue list carries the same minimum for reminders.
 7. **The outbox holds no personal data.** Payloads are built at send time from current records, so a changed email is used and nothing is duplicated into a queue.
 8. **Errors are redacted before storage.** Email addresses in SMTP or n8n errors become `[email]`, and messages are capped in length (reminders and incidents).
@@ -361,6 +362,10 @@ webhook-signature: v1,<base64 HMAC-SHA256(secret, "<id>.<timestamp>.<raw body>")
     - **How:** every entry carries a sequence number, the previous entry's hash and its own SHA-256 over all of that. Editing, deleting or reordering an entry breaks the chain from that point. Re-hashing one edited entry doesn't help either, because the next entry still points at the old hash.
     - **Where it's checked:** `/admin` re-verifies the latest 500 entries on every load and says where the chain breaks. `npx convex run admin:verifyAuditChain` checks all of it, page by page.
     - **The limit:** it detects tampering; it doesn't prevent it. Someone with the deploy key could rewrite every entry after the one they changed, or drop the newest ones. Production closes that by copying the latest hash somewhere they can't write ([PRODUCTION.md](PRODUCTION.md)).
+    - **Reads are logged too, for the people who can see others' data.** Admins are the only ones who see data about people outside their own loans.
+      - Showing someone's full email is a mutation (`admin.revealEmail`): it records `user.email_viewed` (who looked at whose address) in this hash chain, and is rate limited per admin, so a stolen admin session can't quietly harvest the list.
+      - Every admin view (people, loans, listings, automation health, the audit log) logs one structured `admin.read` line with the view, the admin's id and the row count, never the data itself. Convex queries can't write to tables, so this goes to the log stream (Datadog in production) rather than the audit log. A repeat read that Convex answers from its query cache may not log again.
+      - Neighbors only ever read their own listings and loans, so their reads aren't logged.
 
 **Secrets**
 
@@ -424,7 +429,7 @@ The Convex variables are declared and typed in `convex/convex.config.ts`. A depl
 
 | Command                         | What it covers                                                                                                                                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm test`                      | **43 Convex tests** (convex-test, edge runtime), listed below                                                                                                                                                      |
+| `npm test`                      | **49 Convex tests** (convex-test, edge runtime), listed below                                                                                                                                                      |
 | `npm run check:csp`             | After `npm run build`: every page's CSP is nonce-strict and every script carries the nonce                                                                                                                         |
 | `npm run smoke`                 | **14 checks against the running stack** (needs no Clerk), listed below                                                                                                                                             |
 | `npm run smoke -- --workflows`  | **7 more**: the reminder and error workflows run for real inside n8n (CI runs this)                                                                                                                                |
@@ -435,6 +440,7 @@ The Convex variables are declared and typed in `convex/convex.config.ts`. A depl
 
 - Every role rule: visitor, unprovisioned, owner vs non-owner, every admin function refused for users, and the admin second-factor switch.
 - The audit hash chain: it verifies, and an edited, deleted or re-hashed entry is caught at the right place.
+- Read access: admin lists carry only masked emails; showing one is audited, admin-only and rate limited; every admin view logs who read it, without personal data.
 - Input cleaning and rate limits.
 - The loan state machine, including overlaps and auto-declines.
 - Availability and overdue logic.

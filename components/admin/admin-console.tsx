@@ -402,6 +402,39 @@ function LoansPanel() {
   );
 }
 
+/** A masked email with a Show button; showing it in full is an audited server call. */
+function EmailCell({
+  userId,
+  firstName,
+  masked,
+}: {
+  userId: Id<"users">;
+  firstName: string;
+  masked?: string;
+}) {
+  const [reveal, pending] = useRun(api.admin.revealEmail);
+  const [email, setEmail] = useState<string | null>(null);
+  if (masked === undefined) return <span className="text-muted">unverified</span>;
+  if (email) return <span className="break-all">{email}</span>;
+  return (
+    <span className="flex items-center gap-2 text-muted">
+      {masked}
+      <Button
+        size="sm"
+        variant="ghost"
+        pending={pending}
+        aria-label={`Show ${firstName}'s email`}
+        onClick={async () => {
+          const full = await reveal({ userId });
+          if (full) setEmail(full);
+        }}
+      >
+        Show
+      </Button>
+    </span>
+  );
+}
+
 function PeoplePanel() {
   const users = useQuery(api.admin.users);
   const [setTrusted, pending] = useRun(api.admin.setTrustedLender);
@@ -409,8 +442,8 @@ function PeoplePanel() {
   return (
     <>
       <p className="mb-3 text-sm text-muted">
-        Emails are shown to admins only, to tell people with the same first name apart. Admin roles are
-        granted from the command line, not here (see README).
+        Emails are masked; choose Show to see one in full. Each one you show is recorded in the audit log.
+        Admin roles are granted from the command line, not here (see README).
       </p>
       <TableFrame>
         <table className={tableClass}>
@@ -430,7 +463,9 @@ function PeoplePanel() {
                   {user.firstName}
                   {user.isMe ? <span className="ml-1 text-muted">(you)</span> : null}
                 </td>
-                <td className="text-muted">{user.email ?? "unverified"}</td>
+                <td>
+                  <EmailCell userId={user.id} firstName={user.firstName} masked={user.maskedEmail} />
+                </td>
                 <td>{user.role === "admin" ? <Badge tone="info">admin</Badge> : "user"}</td>
                 <td>{user.listings}</td>
                 <td>

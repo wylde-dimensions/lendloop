@@ -12,6 +12,7 @@ import type * as admin from "../admin.js";
 import type * as automation from "../automation.js";
 import type * as http from "../http.js";
 import type * as loans from "../loans.js";
+import type * as model_access from "../model/access.js";
 import type * as model_activity from "../model/activity.js";
 import type * as model_audit from "../model/audit.js";
 import type * as model_availability from "../model/availability.js";
@@ -41,6 +42,7 @@ declare const fullApi: ApiFromModules<{
   automation: typeof automation;
   http: typeof http;
   loans: typeof loans;
+  "model/access": typeof model_access;
   "model/activity": typeof model_activity;
   "model/audit": typeof model_audit;
   "model/availability": typeof model_availability;

@@ -5,7 +5,9 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { appError } from "./model/errors";
 import { audit, verifyChain } from "./model/audit";
+import { logAdminRead, maskEmail } from "./model/access";
 import { adminMutation, adminQuery } from "./model/functions";
+import { rateLimiter } from "./rateLimits";
 import { today as appToday } from "./model/config";
 import { closeLoansForRemovedTool } from "./model/loans";
 import { loanActivity } from "./model/activity";
@@ -35,6 +37,7 @@ export const listings = adminQuery({
       .query("tools")
       .withIndex("by_status_and_category", (q) => q.eq("status", "listed"))
       .take(LIMITS.listMax);
+    logAdminRead(ctx.viewer, "admin.listings", tools.length);
     return await Promise.all(
       tools.map(async (tool) => {
         const owner = await ctx.db.get("users", tool.ownerId);
@@ -93,6 +96,7 @@ export const loans = adminQuery({
           .order("desc")
           .paginate(paginationOpts)
       : await ctx.db.query("loans").order("desc").paginate(paginationOpts);
+    logAdminRead(ctx.viewer, "admin.loans", page.page.length);
     const today = appToday();
     const firstName = async (id: Id<"users">) => (await ctx.db.get("users", id))?.firstName ?? "Unknown";
     return {
@@ -115,14 +119,18 @@ export const loans = adminQuery({
   },
 });
 
-/** Admins see email here (and only here) so they can tell two people with the same first name apart. */
+/**
+ * Everyone, for the People tab. Emails come masked ("a•••@example.com"), enough
+ * to tell two people with the same first name apart; revealEmail shows one in
+ * full and records that in the audit log.
+ */
 export const users = adminQuery({
   args: {},
   returns: v.array(
     v.object({
       id: v.id("users"),
       firstName: v.string(),
-      email: v.optional(v.string()),
+      maskedEmail: v.optional(v.string()),
       role: vRole,
       isTrustedLender: v.boolean(),
       listings: v.number(),
@@ -131,11 +139,12 @@ export const users = adminQuery({
   ),
   handler: async (ctx) => {
     const users = await ctx.db.query("users").take(LIMITS.listMax);
+    logAdminRead(ctx.viewer, "admin.users", users.length);
     return await Promise.all(
       users.map(async (user) => ({
         id: user._id,
         firstName: user.firstName,
-        email: user.email,
+        maskedEmail: user.email === undefined ? undefined : maskEmail(user.email),
         role: user.role,
         isTrustedLender: user.trustedLenderSince !== undefined,
         listings: (
@@ -147,6 +156,24 @@ export const users = adminQuery({
         isMe: user._id === ctx.viewer._id,
       })),
     );
+  },
+});
+
+/**
+ * Show one person's full email address, e.g. to contact them about a listing.
+ * A mutation, not a query, so the view is recorded in the audit log (who looked
+ * at whose address, and when). Rate limited per admin.
+ */
+export const revealEmail = adminMutation({
+  args: { userId: v.id("users") },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { userId }) => {
+    const user = await ctx.db.get("users", userId);
+    if (!user) throw appError("NOT_FOUND", "That user doesn't exist.");
+    if (user.email === undefined) return null;
+    await rateLimiter.limit(ctx, "revealEmail", { key: ctx.viewer._id, throws: true });
+    await audit(ctx, { actorId: ctx.viewer._id, action: "user.email_viewed", targetId: userId });
+    return user.email;
   },
 });
 
@@ -220,6 +247,11 @@ export const automationHealth = adminQuery({
         .order("desc")
         .take(20),
     ]);
+    logAdminRead(
+      ctx.viewer,
+      "admin.automationHealth",
+      failed.length + failedReminders.length + incidents.length,
+    );
     return {
       failedDeliveries: failed.map((row) => ({
         id: row._id,
@@ -298,6 +330,7 @@ export const auditLog = adminQuery({
   ),
   handler: async (ctx) => {
     const entries = await ctx.db.query("auditLog").order("desc").take(100);
+    logAdminRead(ctx.viewer, "admin.auditLog", entries.length);
     const names = new Map<string, string>();
     return await Promise.all(
       entries.map(async (entry) => {
@@ -343,6 +376,7 @@ export const auditIntegrity = adminQuery({
         .order("desc")
         .take(AUDIT_VERIFY_WINDOW + 1)
     ).reverse();
+    logAdminRead(ctx.viewer, "admin.auditIntegrity", recent.length);
     if (recent.length === 0) return { checked: 0, intact: true };
     // The oldest entry fetched anchors the window, unless the window starts the chain.
     return recent[0].seq === 1

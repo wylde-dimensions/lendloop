@@ -28,6 +28,7 @@ export const vAuditAction = literals(
   "user.trusted_lender_granted",
   "user.trusted_lender_revoked",
   "user.role_changed",
+  "user.email_viewed",
   "automation.delivery_retried",
   "automation.incident_resolved",
 );
