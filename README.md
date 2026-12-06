@@ -4,7 +4,7 @@
 
 A neighborhood tool-lending board. Neighbors list tools, request them for a date range, approve or decline requests and mark returns. n8n handles the notifications and the overdue reminders.
 
-**Stack:** Next.js 16 (App Router) · Clerk · Convex · n8n 2.49 · TypeScript. Locally, Docker also runs self-hosted Convex and a Mailpit inbox.
+**Stack:** Next.js 16 (App Router) · Clerk · Convex · n8n 2.50 · TypeScript. Locally, Docker also runs self-hosted Convex and a Mailpit inbox.
 
 - **Quick start:** `npm run setup`, then `npm run dev`. It needs Docker and a free Clerk dev app ([details below](#quick-start)). No Docker on your computer? [Run it in a GitHub Codespace](#run-it-in-a-github-codespace).
 - **Production notes:** [PRODUCTION-BRIEF.md](PRODUCTION-BRIEF.md) is the short note on what I'd change to run this in production (one page). [PRODUCTION.md](PRODUCTION.md) has the reasoning and details.
@@ -418,7 +418,10 @@ A take-home runs on someone's own computer, next to their real accounts and keys
 
     How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
-24. **Patched as of 2026-11-25.** n8n 2.49.5 includes the fix for every n8n security advisory published so far, and `npm audit --omit=dev` reports no known vulnerabilities in the app's dependencies.
+24. **Patched as of 2026-12-06.** n8n 2.50.3 includes the fix for every published n8n security advisory that has one. Many advisories list only the 3.x fix in their version fields, but their text names the 2.x releases that carry it. The one without a fix, the Execute Command node, is excluded (item 16). `npm audit` reports no known vulnerabilities, in the app's dependencies or in the dev tools. Two `overrides` in `package.json` get it there; drop each once its upstream moves:
+    - **`ws` ^8.23.1.** Convex pins `ws` 8.21.0 exactly, even in its latest release, and 8.21.0 has a denial-of-service bug ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). 8.23.1 is the same major version.
+    - **`minimatch` ^11.0.10, for TypeScript-ESLint's parser only.** Convex's ESLint plugin pins an older TypeScript-ESLint, which asks for `minimatch` 10, and no 10.x has the fixes. Lint is its only use, and it passes.
+
 25. **A clean exit.** `npm run stack:destroy -- --yes` removes the containers, volumes, images and generated secrets, then lists what only you can revoke (the Clerk app and any git token).
 
 ---

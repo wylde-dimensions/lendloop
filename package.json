@@ -56,5 +56,11 @@
     "tailwindcss": "4.3.5",
     "typescript": "^5",
     "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "ws": "^8.23.1",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.10"
+    }
   }
 }
