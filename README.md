@@ -6,7 +6,7 @@ A neighborhood tool-lending board. Neighbors list tools, request them for a date
 
 **Stack:** Next.js 16 (App Router) · Clerk · Convex · n8n 2.49 · TypeScript. Locally, Docker also runs self-hosted Convex and a Mailpit inbox.
 
-- **Quick start:** `npm run setup`, then `npm run dev`. It needs Docker and a free Clerk dev app ([details below](#quick-start)).
+- **Quick start:** `npm run setup`, then `npm run dev`. It needs Docker and a free Clerk dev app ([details below](#quick-start)). No Docker on your computer? [Run it in a GitHub Codespace](#run-it-in-a-github-codespace).
 - **Production notes:** [PRODUCTION-BRIEF.md](PRODUCTION-BRIEF.md) is the short note on what I'd change to run this in production (one page). [PRODUCTION.md](PRODUCTION.md) has the reasoning and details.
 - **Verification:** 54 unit tests, plus a 21-check smoke test against the live stack, including real scheduled and failing n8n runs, and a backup restore drill. CI boots the whole stack on every push to main and every pull request, and also checks the CSP, scans the history for secrets and runs CodeQL.
 
@@ -29,7 +29,7 @@ A neighborhood tool-lending board. Neighbors list tools, request them for a date
 
 ## Quick start
 
-**You need:** Node 22+, Docker, and a Clerk application (free; [dashboard.clerk.com](https://dashboard.clerk.com) → Create application → Email). Neighbors see each other by first name, so turn on _First and last name_ in the app's user settings. Without it, sign-up asks only for an email and everyone appears as "Neighbor".
+**You need:** Node 22+, Docker (or [a GitHub Codespace](#run-it-in-a-github-codespace) instead), and a Clerk application (free; [dashboard.clerk.com](https://dashboard.clerk.com) → Create application → Email). Neighbors see each other by first name, so turn on _First and last name_ in the app's user settings. Without it, sign-up asks only for an email and everyone appears as "Neighbor".
 
 ```bash
 npm ci   # exact versions from the lockfile; no install scripts run (see .npmrc)
@@ -96,6 +96,20 @@ Convex accepts a Clerk token only when its issuer matches `CLERK_FRONTEND_API_UR
   Keep the `"aud": "convex"` line the integration added.
 
 `npm run setup` reads the issuer from your publishable key, so you never paste it. If you sign in and the board says the session wasn't accepted, one of these two steps is missing.
+
+### Run it in a GitHub Codespace
+
+If you'd rather not run Docker on your own computer, the whole stack can run on GitHub's machine instead. `.devcontainer/` defines a 4-core codespace with Docker inside it. CI builds that same container and runs setup and the smoke test in it whenever something it depends on changes (`codespace.yml`).
+
+1. Create a codespace on `main`: the repo's **Code → Codespaces** menu, or `gh codespace create -R wylde-dimensions/lendloop -b main`. GitHub offers to store `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` as Codespaces secrets. Setup uses them, so there's no `.env.local` to fill in.
+2. In the codespace's terminal: `npm ci`, `npm run setup -- --clerk-jwt-template`, optionally `npm run seed`, then `npm run dev`.
+3. Forward the ports to your own computer on the same numbers. The browser talks to the app and to Convex at `localhost`, and Clerk development keys expect it, so the `*.app.github.dev` links don't work for the app. Opening the codespace in VS Code desktop does this; from any terminal (gh needs the `codespace` scope: `gh auth refresh -s codespace`):
+
+   ```bash
+   gh codespace ports forward 3000:3000 3210:3210 3211:3211 5678:5678 6791:6791 8025:8025
+   ```
+
+Everything in the table above is then at the same `localhost` address. The ports stay private to your GitHub account. Delete the codespace when you're done (`gh codespace delete`).
 
 ### Why Convex runs in Docker here
 
@@ -435,15 +449,15 @@ The Convex variables are declared and typed in `convex/convex.config.ts`. A depl
 
 ## Testing
 
-| Command                         | What it covers                                                                                                                                                                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`                      | **49 Convex tests** (convex-test, edge runtime), listed below, and **5 for the admin idle timer**                                                                                                                                     |
-| `npm run check:csp`             | After `npm run build`: every page's CSP is nonce-strict and every script carries the nonce                                                                                                                                            |
-| `npm run smoke`                 | **14 checks against the running stack** (needs no Clerk), listed below                                                                                                                                                                |
-| `npm run smoke -- --workflows`  | **7 more**: the reminder and error workflows run for real inside n8n (CI runs this)                                                                                                                                                   |
-| `npm run backup:drill`          | **Restores a backup** into a second, empty Convex backend and checks it, described below (CI runs this after the smoke test)                                                                                                          |
-| `npm run check`                 | Types, lint (including Convex's ESLint rules), tests and the workflow-secrets check                                                                                                                                                   |
-| CI (`.github/workflows/ci.yml`) | All of the above, a production build and its CSP, the npm signature check, a secret scan of the git history, then the full Docker stack with `setup`, `seed`, `smoke --workflows` and the restore drill. CodeQL runs in `codeql.yml`. |
+| Command                         | What it covers                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                      | **49 Convex tests** (convex-test, edge runtime), listed below, and **5 for the admin idle timer**                                                                                                                                                                                                                                          |
+| `npm run check:csp`             | After `npm run build`: every page's CSP is nonce-strict and every script carries the nonce                                                                                                                                                                                                                                                 |
+| `npm run smoke`                 | **14 checks against the running stack** (needs no Clerk), listed below                                                                                                                                                                                                                                                                     |
+| `npm run smoke -- --workflows`  | **7 more**: the reminder and error workflows run for real inside n8n (CI runs this)                                                                                                                                                                                                                                                        |
+| `npm run backup:drill`          | **Restores a backup** into a second, empty Convex backend and checks it, described below (CI runs this after the smoke test)                                                                                                                                                                                                               |
+| `npm run check`                 | Types, lint (including Convex's ESLint rules), tests and the workflow-secrets check                                                                                                                                                                                                                                                        |
+| CI (`.github/workflows/ci.yml`) | All of the above, a production build and its CSP, the npm signature check, a secret scan of the git history, then the full Docker stack with `setup`, `seed`, `smoke --workflows` and the restore drill. CodeQL runs in `codeql.yml`; `codespace.yml` runs `setup`, `seed` and `smoke --workflows` again inside the Codespace's container. |
 
 **What the Convex tests cover:**
 
@@ -508,7 +522,8 @@ docker/compose.yml       Convex backend + dashboard, n8n + task runner, Mailpit 
 scripts/                 setup, teardown, smoke test, restore drill, workflow export/check, CSP and npm-signature checks, make-admin
 tests/convex/            convex-test suites
 tests/lib/               idle-timer tests
-.github/workflows/       ci.yml (checks, signatures, secret scan, full stack), codeql.yml
+.github/workflows/       ci.yml (checks, signatures, secret scan, full stack), codeql.yml, codespace.yml
+.devcontainer/           the GitHub Codespace: Node 22, Docker inside it, the forwarded ports
 SECURITY.md              how to report a vulnerability
 EMERGENCY-ACCESS.md      runbook: compromised admin, lost second factor, Clerk down, restoring a backup
 PRODUCTION-BRIEF.md      one-page production note; PRODUCTION.md has the details

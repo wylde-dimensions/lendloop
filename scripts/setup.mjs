@@ -90,7 +90,11 @@ if (!adminKey) {
   if (!adminKey?.includes("|")) throw new Error(`Couldn't read the Convex admin key from:\n${output}`);
 }
 
-const publishableKey = local.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+// In a GitHub Codespace the Clerk keys arrive as Codespaces secrets (environment
+// variables) rather than in .env.local. A key already in .env.local wins.
+const publishableKey =
+  local.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+const clerkSecretKey = local.CLERK_SECRET_KEY || process.env.CLERK_SECRET_KEY;
 let clerkIssuer = local.CLERK_FRONTEND_API_URL;
 if (!clerkIssuer && publishableKey?.startsWith("pk_")) {
   // pk_test_<base64("<frontend-api-host>$")>, see Clerk's buildPublishableKey.
@@ -106,7 +110,7 @@ updateEnvFile(
     NEXT_PUBLIC_CONVEX_URL: "http://127.0.0.1:3210",
     NEXT_PUBLIC_CONVEX_SITE_URL: "http://127.0.0.1:3211",
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: publishableKey ?? "",
-    CLERK_SECRET_KEY: local.CLERK_SECRET_KEY ?? "",
+    CLERK_SECRET_KEY: clerkSecretKey ?? "",
     CLERK_FRONTEND_API_URL: clerkIssuer ?? "",
     NEXT_PUBLIC_CLERK_SIGN_IN_URL: "/sign-in",
     NEXT_PUBLIC_CLERK_SIGN_UP_URL: "/sign-up",
@@ -123,7 +127,8 @@ updateEnvFile(
 if (!clerkIssuer) {
   console.warn(
     "\n  ! No Clerk keys yet. Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY to .env.local\n" +
-      "    (Clerk dashboard → API keys) and run `npm run setup` again. Until then the public page\n" +
+      "    (Clerk dashboard → API keys), or as Codespaces secrets in a codespace, and run\n" +
+      "    `npm run setup` again. Until then the public page\n" +
       "    works but sign-in doesn't.",
   );
 }
@@ -131,8 +136,8 @@ if (!clerkIssuer) {
 // ── 4. Optional: Clerk JWT template ────────────────────────────────────────
 if (args.has("--clerk-jwt-template")) {
   say('Ensuring a "convex" JWT template exists in Clerk');
-  if (!local.CLERK_SECRET_KEY) throw new Error("CLERK_SECRET_KEY is missing from .env.local");
-  const headers = { Authorization: `Bearer ${local.CLERK_SECRET_KEY}`, "Content-Type": "application/json" };
+  if (!clerkSecretKey) throw new Error("CLERK_SECRET_KEY is missing from .env.local");
+  const headers = { Authorization: `Bearer ${clerkSecretKey}`, "Content-Type": "application/json" };
   const templates = await (await fetch("https://api.clerk.com/v1/jwt_templates", { headers })).json();
   if (Array.isArray(templates) && templates.some((t) => t.name === "convex")) {
     console.log("  already exists");

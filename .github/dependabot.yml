@@ -2,7 +2,8 @@
 # a release must be a week old before Dependabot proposes it. Most malicious
 # npm releases are caught and pulled within days. Security fixes skip the wait.
 # Docker registries don't report release dates, so the wait can't apply to the
-# images; each image PR still has to bring up the whole stack in CI.
+# images or the Codespace's features; each of those PRs still has to bring up the
+# whole stack in CI (ci.yml for the compose images, codespace.yml for .devcontainer).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -46,4 +47,29 @@ updates:
         update-types: ["version-update:semver-major"]
     groups:
       images:
+        patterns: ["*"]
+
+  # The GitHub Codespace (.devcontainer): its base image digest and its two
+  # features. Only digest and patch-level moves are routine; a new Node or Debian
+  # line, or a new feature major, is a deliberate change.
+  - package-ecosystem: docker
+    directory: /.devcontainer
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      codespace-image:
+        patterns: ["*"]
+
+  - package-ecosystem: devcontainers
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      codespace-features:
         patterns: ["*"]

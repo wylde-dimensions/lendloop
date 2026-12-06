@@ -1,0 +1,60 @@
+name: Codespace
+
+# Proves the GitHub Codespace definition (.devcontainer) still brings up the whole
+# stack: builds the same container Codespaces builds, with Docker running inside it
+# as it does there, then runs setup, the demo seed and the smoke test in it.
+# Runs when something it depends on changes, including Dependabot's image updates.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - "docker/**"
+      - "n8n/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/codespace.yml"
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - "docker/**"
+      - "n8n/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/codespace.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codespace-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: Codespace brings up the whole stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Builds .devcontainer, then runs these steps inside the container, as the
+      # README has you do in a codespace. Nothing is pushed to any registry.
+      # Docker starts in the background when the container does: wait for it, and
+      # print its log if it never comes up. As in ci.yml, the reminder runs every
+      # minute so the smoke test can watch a real scheduled run.
+      - uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
+        with:
+          push: never
+          runCmd: >-
+            for i in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 2; done;
+            docker info >/dev/null 2>&1 || { sudo tail -n 40 /tmp/dockerd.log; exit 1; };
+            export LENDLOOP_REMINDER_SCHEDULE='* * * * *'
+            && npm ci
+            && npm run setup
+            && npm run seed
+            && npm run smoke -- --workflows
