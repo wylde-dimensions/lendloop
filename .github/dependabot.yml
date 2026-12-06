@@ -1,6 +1,8 @@
 # Keeps the pinned versions current without taking brand-new releases on faith:
 # a release must be a week old before Dependabot proposes it. Most malicious
 # npm releases are caught and pulled within days. Security fixes skip the wait.
+# Docker registries don't report release dates, so the wait can't apply to the
+# images; each image PR still has to bring up the whole stack in CI.
 version: 2
 updates:
   - package-ecosystem: npm

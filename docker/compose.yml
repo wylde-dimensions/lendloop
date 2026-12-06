@@ -69,7 +69,7 @@ services:
   convex-backend:
     <<: *hardened
     # Convex publishes rolling builds; this is the build the repo was tested with.
-    image: &convex-backend-image ghcr.io/convex/convex-backend@sha256:d4e012c68640830310139632481f8d1c1915bdf66de5c3a594a99799eab51679
+    image: ghcr.io/convex/convex-backend@sha256:d4e012c68640830310139632481f8d1c1915bdf66de5c3a594a99799eab51679
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:
@@ -109,7 +109,9 @@ services:
   convex-restore:
     <<: *hardened
     profiles: [drill]
-    image: *convex-backend-image
+    # The same image as convex-backend, written out rather than a YAML alias:
+    # Dependabot can't update an alias, and updates both lines in one PR.
+    image: ghcr.io/convex/convex-backend@sha256:d4e012c68640830310139632481f8d1c1915bdf66de5c3a594a99799eab51679
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:

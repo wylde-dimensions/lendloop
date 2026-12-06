@@ -33,7 +33,7 @@ What I'd change before real neighbors' data goes in, with the reasoning. It assu
 
 ## Supply chain
 
-- **Keep the local defaults:** images pinned by digest, actions by SHA, `npm ci` with install scripts off, and a cooldown on Dependabot updates.
+- **Keep the local defaults:** images pinned by digest, actions by SHA, `npm ci` with install scripts off, and a one-week cooldown on Dependabot's npm and Actions updates.
 - **Pull images through a private registry (ECR)** with pull-through caching and scanning (Inspector), so production never depends on Docker Hub or GHCR at deploy time.
 - **Lock down outbound traffic from n8n.** Allow only SES and the Convex deployment from its security group. The task runners get no outbound access at all, as in the local compose file.
 - **Generate an SBOM per release** and keep it with the build, so a newly announced vulnerability can be checked against what's actually deployed.
