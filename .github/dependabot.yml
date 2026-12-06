@@ -37,6 +37,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # As with npm, a new major version (n8n 3, for one) is a deliberate upgrade,
+    # tested against the workflows, not a weekly chore.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       images:
         patterns: ["*"]
