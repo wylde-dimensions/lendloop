@@ -28,7 +28,9 @@ const CONVEX_CLI = "node_modules/convex/bin/main.js";
 const COMPOSE = ["compose", "-f", "docker/compose.yml", "--profile", "drill"];
 const SERVICE = "convex-restore";
 const RESTORE_URL = "http://127.0.0.1:3310";
-const MAX_ROWS = 50_000; // per table; far above demo data
+// Rows read back per table; far above demo data. `convex data --limit N` asks for N + 1
+// rows in its first page, and the backend refuses pages over 32,000 (PageSizeTooLarge).
+const MAX_ROWS = 10_000;
 const CHAIN_PAGE = 4000; // admin:verifyAuditChain's own maximum
 
 const say = (message) => console.log(`\n▸ ${message}`);

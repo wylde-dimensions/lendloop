@@ -111,6 +111,12 @@ jobs:
           LENDLOOP_REMINDER_SCHEDULE: "* * * * *"
       - run: npm run seed
       - run: npm run smoke -- --workflows
+      # The demo data has no audit entries, so write two (an audited role change and
+      # its undo) to give the drill's audit-chain check something to verify.
+      - name: Write audit entries for the restore drill
+        run: |
+          npx convex run admin:setRole '{"email": "mei@lendloop.example", "role": "admin"}'
+          npx convex run admin:setRole '{"email": "mei@lendloop.example", "role": "user"}'
       # Restores a backup of what the smoke test left behind into a second, empty
       # backend, and checks every table and the audit chain came back intact.
       - run: npm run backup:drill
