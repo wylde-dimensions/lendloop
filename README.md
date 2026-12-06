@@ -8,7 +8,7 @@ A neighborhood tool-lending board. Neighbors list tools, request them for a date
 
 - **Quick start:** `npm run setup`, then `npm run dev`. It needs Docker and a free Clerk dev app ([details below](#quick-start)).
 - **Production notes:** [PRODUCTION-BRIEF.md](PRODUCTION-BRIEF.md) is the short note on what I'd change to run this in production (one page). [PRODUCTION.md](PRODUCTION.md) has the reasoning and details.
-- **Verification:** 49 Convex tests, plus a 21-check smoke test against the live stack, including real scheduled and failing n8n runs. CI boots the whole stack on every push to main and every pull request, and also checks the CSP, scans the history for secrets and runs CodeQL.
+- **Verification:** 54 unit tests, plus a 21-check smoke test against the live stack, including real scheduled and failing n8n runs, and a backup restore drill. CI boots the whole stack on every push to main and every pull request, and also checks the CSP, scans the history for secrets and runs CodeQL.
 
 ---
 
@@ -329,6 +329,7 @@ webhook-signature: v1,<base64 HMAC-SHA256(secret, "<id>.<timestamp>.<raw body>")
 | n8n crashes mid-reminder                 | The claim expires after 15 min and the next run takes it over                                                                     |                                            |
 | A Convex call from n8n times out         | HTTP node retries 3×; every endpoint is idempotent                                                                                |                                            |
 | n8n not configured at all                | Notifications are recorded as `skipped`, never silently dropped                                                                   | `/admin` counter, loan timeline            |
+| Data lost or corrupted                   | Restore an export into a fresh deployment and verify it ([runbook](EMERGENCY-ACCESS.md)); CI rehearses this on every push         | `npm run backup:drill`                     |
 
 **Idempotency:**
 
@@ -348,6 +349,13 @@ webhook-signature: v1,<base64 HMAC-SHA256(secret, "<id>.<timestamp>.<raw body>")
    - It reads Clerk's `two_factor_enabled` claim (in both setups above). Clerk asks a user who has it on for the second factor at every sign-in. The exceptions are a passkey sign-in, if passkeys are allowed to count as both factors, and sign-in tokens minted with the Clerk secret key.
    - It's a per-account check, not per-session. Clerk's per-session `fva` claim would be finer, but Convex drops it from every identity because it would defeat the query cache. A session where two-step is first turned on counts from then on, the same position as anyone who already holds the first factor and enrolls their own authenticator. So enroll admins before giving them the role ([production](PRODUCTION.md)).
    - It's **off locally**, so reviewers don't need MFA set up, and on in production. Checked with a real Clerk session: the claim reaches Convex as a boolean `true` and the admin functions open. The unit tests cover the refusals (missing, `false`, the text `"true"`, `fva` alone).
+   - **Admins are signed out after 15 minutes without activity,** so an unattended screen doesn't keep showing everyone's data.
+     - A minute before, a dialog counts down with a **Stay signed in** button (WCAG 2.2.1: a warning, and time to extend with one action). While it shows, only the dialog counts as activity, so a nudged mouse can't dismiss it unseen.
+     - Activity in any of the browser's LendLoop tabs keeps them all alive, and they warn and sign out together. Time is measured from timestamps, so a laptop that wakes after an hour signs out at once.
+     - When time runs out, the page is covered before the sign-out request goes out. Then the sign-in page loads fresh, which drops whatever the page held in memory, and says why.
+     - Checked in a browser with the limits shortened: the warning and its countdown, **Stay signed in**, Escape, **Sign out now**, and two tabs keeping each other alive and then signing out together.
+     - Neighbors aren't affected. Clerk's own inactivity timeout covers a closed browser ([production](PRODUCTION.md)).
+   - **When the normal path fails,** for example a compromised admin, a lost second factor or Clerk being down, [EMERGENCY-ACCESS.md](EMERGENCY-ACCESS.md) is the runbook. Each step uses the least power that works and says what it leaves in the audit log.
 3. **Only verified emails are stored** (`email_verified` from Clerk). Notifications never go to an unproven address.
 
 **What leaves Convex, and what's stored**
@@ -427,14 +435,15 @@ The Convex variables are declared and typed in `convex/convex.config.ts`. A depl
 
 ## Testing
 
-| Command                         | What it covers                                                                                                                                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm test`                      | **49 Convex tests** (convex-test, edge runtime), listed below                                                                                                                                                      |
-| `npm run check:csp`             | After `npm run build`: every page's CSP is nonce-strict and every script carries the nonce                                                                                                                         |
-| `npm run smoke`                 | **14 checks against the running stack** (needs no Clerk), listed below                                                                                                                                             |
-| `npm run smoke -- --workflows`  | **7 more**: the reminder and error workflows run for real inside n8n (CI runs this)                                                                                                                                |
-| `npm run check`                 | Types, lint (including Convex's ESLint rules), tests and the workflow-secrets check                                                                                                                                |
-| CI (`.github/workflows/ci.yml`) | All of the above, a production build and its CSP, the npm signature check, a secret scan of the git history, then the full Docker stack with `setup`, `seed` and `smoke --workflows`. CodeQL runs in `codeql.yml`. |
+| Command                         | What it covers                                                                                                                                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                      | **49 Convex tests** (convex-test, edge runtime), listed below, and **5 for the admin idle timer**                                                                                                                                     |
+| `npm run check:csp`             | After `npm run build`: every page's CSP is nonce-strict and every script carries the nonce                                                                                                                                            |
+| `npm run smoke`                 | **14 checks against the running stack** (needs no Clerk), listed below                                                                                                                                                                |
+| `npm run smoke -- --workflows`  | **7 more**: the reminder and error workflows run for real inside n8n (CI runs this)                                                                                                                                                   |
+| `npm run backup:drill`          | **Restores a backup** into a second, empty Convex backend and checks it, described below (CI runs this after the smoke test)                                                                                                          |
+| `npm run check`                 | Types, lint (including Convex's ESLint rules), tests and the workflow-secrets check                                                                                                                                                   |
+| CI (`.github/workflows/ci.yml`) | All of the above, a production build and its CSP, the npm signature check, a secret scan of the git history, then the full Docker stack with `setup`, `seed`, `smoke --workflows` and the restore drill. CodeQL runs in `codeql.yml`. |
 
 **What the Convex tests cover:**
 
@@ -466,6 +475,13 @@ npm run seed
 npm run smoke -- --workflows
 ```
 
+**What the restore drill does** ([`scripts/restore-drill.mjs`](scripts/restore-drill.mjs)): a backup only counts once it has been restored, so it restores one the way [EMERGENCY-ACCESS.md](EMERGENCY-ACCESS.md) says to.
+
+- It exports the running deployment, then starts a second, empty Convex backend (compose profile `drill`, data in memory). It refuses to import unless that target really is empty.
+- It deploys this commit's functions there with no secrets, so the copy can't send email or call n8n, and imports the export with `--replace-all`.
+- It then checks that every table matches the export document for document (a SHA-256 over each table's sorted documents). The audit hash chain must verify through the export's last entry, and the app's own public query must return the same tools.
+- It compares against the export file rather than the live deployment, because n8n keeps writing to the original while it runs. Afterwards it removes the copy and the export, which holds emails.
+
 **Also verified by hand on the running stack:** the whole loop in the browser as two Clerk test users. A lender lists a tool and a borrower requests it, and the lender gets the email. The lender approves, and the borrower gets the email. The lender marks it returned, and the borrower gets a receipt. Each step shows on the loan's activity timeline. Then the admin page: marking a Trusted Lender, and the audit log.
 
 ---
@@ -487,11 +503,14 @@ convex/
   seed.ts                optional demo data (internal)
 n8n/workflows/           exported workflow JSON (no secrets; checked in CI)
 n8n/bootstrap/           imports credentials + workflows into n8n on `docker compose up`
-docker/compose.yml       Convex backend + dashboard, n8n + task runner, Mailpit
-scripts/                 setup, teardown, smoke test, workflow export/check, CSP and npm-signature checks, make-admin
+lib/idle.ts              admin idle sign-out timing (wired up in components/board/admin-idle-sign-out.tsx)
+docker/compose.yml       Convex backend + dashboard, n8n + task runner, Mailpit (+ a restore target for the drill)
+scripts/                 setup, teardown, smoke test, restore drill, workflow export/check, CSP and npm-signature checks, make-admin
 tests/convex/            convex-test suites
+tests/lib/               idle-timer tests
 .github/workflows/       ci.yml (checks, signatures, secret scan, full stack), codeql.yml
 SECURITY.md              how to report a vulnerability
+EMERGENCY-ACCESS.md      runbook: compromised admin, lost second factor, Clerk down, restoring a backup
 PRODUCTION-BRIEF.md      one-page production note; PRODUCTION.md has the details
 ```
 

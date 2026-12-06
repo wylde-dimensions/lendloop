@@ -22,6 +22,7 @@
     "seed": "convex run seed:demo",
     "n8n:export": "node scripts/export-workflows.mjs",
     "smoke": "node scripts/smoke-test.mjs",
+    "backup:drill": "node scripts/restore-drill.mjs",
     "stack:up": "docker compose -f docker/compose.yml up -d --wait",
     "stack:down": "docker compose -f docker/compose.yml down",
     "stack:logs": "docker compose -f docker/compose.yml logs -f --tail=100",

@@ -36,7 +36,19 @@ const placeholders = Object.fromEntries(
 );
 const down = spawnSync(
   "docker",
-  ["compose", "-f", "docker/compose.yml", "down", "--volumes", "--remove-orphans", "--rmi", "all"],
+  // The drill profile too, in case a restore drill was interrupted before it cleaned up.
+  [
+    "compose",
+    "-f",
+    "docker/compose.yml",
+    "--profile",
+    "drill",
+    "down",
+    "--volumes",
+    "--remove-orphans",
+    "--rmi",
+    "all",
+  ],
   { stdio: "inherit", env: { ...process.env, ...placeholders } },
 );
 if (down.status !== 0) {

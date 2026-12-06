@@ -111,6 +111,9 @@ jobs:
           LENDLOOP_REMINDER_SCHEDULE: "* * * * *"
       - run: npm run seed
       - run: npm run smoke -- --workflows
+      # Restores a backup of what the smoke test left behind into a second, empty
+      # backend, and checks every table and the audit chain came back intact.
+      - run: npm run backup:drill
       - name: Stack logs
         if: failure()
         run: docker compose -f docker/compose.yml logs --tail=200

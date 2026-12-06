@@ -8,6 +8,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import { Logo } from "@/components/brand";
+import { AdminIdleSignOut } from "@/components/board/admin-idle-sign-out";
 import { ListSkeleton } from "@/components/ui/states";
 import { errorMessage } from "@/lib/use-run";
 import { cn } from "@/lib/cn";
@@ -63,6 +64,7 @@ export function BoardShell({ children }: { children: ReactNode }) {
   return (
     <MeContext value={me}>
       <Frame me={me}>{children}</Frame>
+      {me.role === "admin" ? <AdminIdleSignOut /> : null}
     </MeContext>
   );
 }

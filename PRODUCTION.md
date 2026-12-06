@@ -22,7 +22,8 @@ What I'd change before real neighbors' data goes in, with the reasoning. It assu
   - Set `LENDLOOP_ADMIN_REQUIRE_MFA=true` on the Convex deployment, turn on an authenticator app in Clerk, and add the `two_factor_enabled` claim to the session token (see README).
   - Have each admin turn on two-step verification before giving them the role. The check is per account, so whoever enrolls first owns the second factor.
   - For a fresh second factor before the riskiest actions (role changes), add Clerk's reverification as a step-up. Convex drops Clerk's per-session `fva` claim, so the check would call Clerk's API from a Convex action.
-  - Set Clerk's session lifetime and inactivity timeout, so an admin session doesn't last forever.
+  - The app already signs admins out after 15 idle minutes in an open browser. Also set Clerk's session lifetime and inactivity timeout, which cover a closed one. They apply to everyone, so they can be longer.
+- **Break-glass access** follows [EMERGENCY-ACCESS.md](EMERGENCY-ACCESS.md). The deploy key sits in Secrets Manager behind a two-person IAM role, every read alerts through CloudTrail, and it's rotated after each use.
 
 ## Secrets
 
@@ -42,7 +43,7 @@ What I'd change before real neighbors' data goes in, with the reasoning. It assu
 - **Close the notification dedupe window.** Move it into Convex: n8n claims an `eventId` before sending, like reminders. Or use a shared store (Redis or n8n Data Tables) with an atomic insert.
 - **Alert on dead letters.** A failed notification or an open incident should page someone. Wire them to Slack or PagerDuty instead of the ops inbox alone, and alert when the outbox is backed up.
 - **Paginate the overdue batch** (`hasMore` is already returned), and add an index on reminders if volume grows.
-- **Backups and drills.** Convex snapshot exports, or RDS automated backups with point-in-time recovery. Restore-test them.
+- **Backups and drills.** Convex Cloud's scheduled backups, or with self-hosted Convex, RDS automated backups with point-in-time recovery plus scheduled `npx convex export`s to an encrypted, versioned S3 bucket. Exports hold emails, so give them a retention period. CI already restores a fresh export into an empty backend on every push and checks every table and the audit chain (`npm run backup:drill`). Run the same drill against a real backup on a schedule, and time it against the recovery-time target.
 
 ## Observability
 
