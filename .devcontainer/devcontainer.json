@@ -9,7 +9,7 @@
     // Docker inside the codespace; `npm run setup` starts the compose stack there.
     // 4.x picks the iptables backend the host kernel supports when the container
     // starts; 2.x forced legacy iptables, which GitHub's current runners lack.
-    "ghcr.io/devcontainers/features/docker-in-docker:4.1.3": {},
+    "ghcr.io/devcontainers/features/docker-in-docker:4.1.4": {},
     // Lets `gh codespace ssh` run commands from your own terminal. Reachable only
     // through GitHub's authenticated Codespaces tunnel.
     "ghcr.io/devcontainers/features/sshd:1.1.0": {}
