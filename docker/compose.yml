@@ -69,7 +69,7 @@ services:
   convex-backend:
     <<: *hardened
     # Convex publishes rolling builds; this is the build the repo was tested with.
-    image: ghcr.io/convex/convex-backend@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
+    image: ghcr.io/convex/convex-backend@sha256:3f80ac31cae019a7bf7cd638bf4c2b046e3f0f1038fe673c1e7679c1a43577f7
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:
@@ -92,7 +92,7 @@ services:
 
   convex-dashboard:
     <<: *hardened
-    image: ghcr.io/convex/convex-dashboard@sha256:50be3198ade5c010e4981e3c247645a79d01cfc8b2b386a312ce692b389f80af
+    image: ghcr.io/convex/convex-dashboard@sha256:876900280ce4d7d49d964208fb57de908c29662015c0527f992eac5b4fa66ada
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:
@@ -111,7 +111,7 @@ services:
     profiles: [drill]
     # The same image as convex-backend, written out rather than a YAML alias:
     # Dependabot can't update an alias, and updates both lines in one PR.
-    image: ghcr.io/convex/convex-backend@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
+    image: ghcr.io/convex/convex-backend@sha256:3f80ac31cae019a7bf7cd638bf4c2b046e3f0f1038fe673c1e7679c1a43577f7
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:
@@ -133,7 +133,7 @@ services:
 
   mailpit:
     <<: *hardened
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports:
       - "127.0.0.1:8025:8025" # web inbox; SMTP (1025) stays on the internal network
     environment:
@@ -145,7 +145,7 @@ services:
   # and the workflows in n8n/workflows, then publishes them. Runs before n8n.
   n8n-bootstrap:
     <<: *hardened
-    image: n8nio/n8n:2.50.3@sha256:6dc48a8dbdfe070b3babacd128995635e61cd19da9172b9aa0d5546792bd4a23
+    image: n8nio/n8n:2.50.8@sha256:ee7b3e874b0e178087d9533c72b07d5d96faa8ebd0cb920f762ad9d75dcbbd08
     entrypoint: ["node", "/bootstrap/bootstrap.mjs"]
     restart: "no"
     environment:
@@ -165,7 +165,7 @@ services:
 
   n8n:
     <<: *hardened
-    image: n8nio/n8n:2.50.3@sha256:6dc48a8dbdfe070b3babacd128995635e61cd19da9172b9aa0d5546792bd4a23
+    image: n8nio/n8n:2.50.8@sha256:ee7b3e874b0e178087d9533c72b07d5d96faa8ebd0cb920f762ad9d75dcbbd08
     restart: unless-stopped
     ports:
       - "127.0.0.1:5678:5678"
@@ -190,7 +190,7 @@ services:
   # `runner`, which has no route out, and its filesystem is read-only.
   n8n-runner:
     <<: *hardened
-    image: n8nio/runners:2.50.3@sha256:8a486d3bff0196d8d2d87a71d738655c0c79b81c4fe15959b68100841e1f0901
+    image: n8nio/runners:2.50.8@sha256:8393f061d696d233d6f09e6fdd5a31cb669cdc9bc215945f159c82d5cecced41
     restart: unless-stopped
     read_only: true
     tmpfs:
